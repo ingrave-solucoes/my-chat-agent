@@ -8,16 +8,15 @@ import type { UIMessage } from "ai";
 const OPEN_TAGS = ["<think>", "<thinking>"];
 const CLOSE_TAGS = ["</think>", "</thinking>"];
 
-const lower = (value: string) => value.toLowerCase();
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Longest suffix of `text` that is a proper prefix of any tag in `tags`. */
+/** Longest suffix of `text` that is a proper prefix of any tag, compared on the original string. */
 function danglingPrefix(text: string, tags: string[]): number {
-  const haystack = lower(text);
   let longest = 0;
   for (const tag of tags) {
-    const max = Math.min(tag.length - 1, haystack.length);
+    const max = Math.min(tag.length - 1, text.length);
     for (let size = max; size > longest; size--) {
-      if (tag.startsWith(haystack.slice(-size))) {
+      if (tag.toLowerCase().startsWith(text.slice(-size).toLowerCase()) && text.slice(-size).toLowerCase().length === size) {
         longest = size;
         break;
       }
@@ -27,12 +26,11 @@ function danglingPrefix(text: string, tags: string[]): number {
 }
 
 function indexOfTag(text: string, tags: string[]): { index: number; length: number } | null {
-  const haystack = lower(text);
   let best: { index: number; length: number } | null = null;
   for (const tag of tags) {
-    const index = haystack.indexOf(tag);
-    if (index === -1) continue;
-    if (!best || index < best.index) best = { index, length: tag.length };
+    const match = new RegExp(escapeRegExp(tag), "i").exec(text);
+    if (!match) continue;
+    if (!best || match.index < best.index) best = { index: match.index, length: match[0].length };
   }
   return best;
 }

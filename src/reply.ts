@@ -7,7 +7,11 @@ import { generateId, type UIMessage, type UIMessageChunk } from "ai";
 export const EMPTY_TURN_FALLBACK =
   "Desculpe, tive um problema para responder agora. Você pode tentar de novo ou falar com a equipe em https://ingrave.com.br/contato.";
 
-const CARD_TOOLS = new Set(["registrar_contato", "transferir_para_humano"]);
+export const INTERRUPTED_TURN_NOTICE =
+  "A resposta foi interrompida. Você pode tentar de novo ou falar com a equipe em https://ingrave.com.br/contato.";
+
+const CONFIRMATION_TOOLS = new Set(["registrar_contato", "transferir_para_humano"]);
+const RESULT_CARDS = new Set(["agendar_demonstracao", "calcular_custo_whatsapp"]);
 
 const textOf = (message: UIMessage) =>
   message.parts
@@ -16,11 +20,17 @@ const textOf = (message: UIMessage) =>
     .join("")
     .trim();
 
+function toolNameOf(part: UIMessage["parts"][number]): string {
+  if ("toolName" in part) return String(part.toolName);
+  return part.type.startsWith("tool-") ? part.type.slice(5) : "";
+}
+
 function partIsCard(part: UIMessage["parts"][number]): boolean {
   if (!("toolCallId" in part) || !("state" in part)) return false;
-  const name = "toolName" in part ? String(part.toolName) : part.type.startsWith("tool-") ? part.type.slice(5) : "";
-  if (!CARD_TOOLS.has(name)) return false;
-  return part.state === "approval-requested" || part.state === "approval-responded" || part.state === "output-available" || part.state === "output-denied";
+  const name = toolNameOf(part);
+  if (CONFIRMATION_TOOLS.has(name)) return part.state === "approval-requested" || part.state === "output-available";
+  if (RESULT_CARDS.has(name)) return part.state === "output-available";
+  return false;
 }
 
 /** True when the assistant message already shows text or a contact/handoff card. */
@@ -60,11 +70,11 @@ export function createTurnReplyTracker(prior?: UIMessage) {
       }
       if (chunk.type === "tool-approval-request") {
         const name = toolNames.get(chunk.toolCallId);
-        if (!name || CARD_TOOLS.has(name)) sawCard = true;
+        if (!name || CONFIRMATION_TOOLS.has(name)) sawCard = true;
       }
-      if (chunk.type === "tool-output-available" || chunk.type === "tool-output-denied") {
+      if (chunk.type === "tool-output-available") {
         const name = toolNames.get(chunk.toolCallId);
-        if (name && CARD_TOOLS.has(name)) sawCard = true;
+        if (name && (CONFIRMATION_TOOLS.has(name) || RESULT_CARDS.has(name))) sawCard = true;
       }
     },
     needsFallback() {

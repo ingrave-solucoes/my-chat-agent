@@ -309,6 +309,7 @@ function ToolCard({ part, approve, onTrack }: { part: ToolPart; approve: Approve
   }
 
   if (name === "agendar_demonstracao") {
+    if (state === "output-error") return <div className="ia-chip ia-chip-error">Não consegui abrir a agenda agora.</div>;
     if (state !== "output-available" || !output) return null;
     return (
       <div className="ia-card">
@@ -345,7 +346,7 @@ function ToolCard({ part, approve, onTrack }: { part: ToolPart; approve: Approve
     }
     if (state === "output-denied" || state === "approval-responded") return null;
     if (state === "output-error") {
-      return <div className="ia-chip ia-chip-error">{isContact ? "Não consegui enviar seus dados agora." : "Não consegui transferir agora."}</div>;
+      return <div className="ia-chip ia-chip-error">{isContact ? "Não consegui confirmar o envio dos seus dados agora." : "Não consegui transferir agora."}</div>;
     }
     if (state === "output-available" && output) {
       return <div className={`ia-chip ${output.ok ? "ia-chip-ok" : ""}`}><CheckCircleIcon size={13} weight="fill" /> {String(output.message ?? "")}</div>;

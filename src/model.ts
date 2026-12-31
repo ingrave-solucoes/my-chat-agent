@@ -128,7 +128,7 @@ export function chatModel(
         timeoutMs: Number(env.DGX_TIMEOUT_MS) || 30000,
         onFallback,
         primaryLabel: primaryName,
-        fallbackLabel: fallbackName,
+        fallbackLabel: env.AI ? fallbackName : primaryName,
         onAnswered: (label) => {
           if (answered) answered.label = label;
         },

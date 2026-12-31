@@ -26,7 +26,7 @@ import { ChatwootClient, chatwootEnabled, isTeamReply, type WebhookEvent } from 
 import { afterBusinessMinutes, describeHours, isOpen } from "./hours";
 import { chatModel, type AnsweredModel } from "./model";
 import { stripReasoningFromMessage } from "./reasoning";
-import { createTurnReplyTracker, fallbackTextChunks, isTerminalStreamError } from "./reply";
+import { createTurnReplyTracker, fallbackTextChunks, INTERRUPTED_TURN_NOTICE, isTerminalStreamError } from "./reply";
 import { searchSite } from "./search";
 import { systemPrompt } from "./prompt";
 import { type AgentState, type ChatContext, initialAgentState, type MessageMeta } from "./shared";
@@ -194,6 +194,7 @@ export class IngraveAgent extends AIChatAgent<Env, AgentState> {
       originalMessages: this.messages,
       execute: async ({ writer }) => {
         let finish: { type: "finish"; finishReason?: string; messageMetadata?: unknown } | undefined;
+        let streamFailed = false;
         for await (const chunk of result.toUIMessageStream({
           sendReasoning: false,
           messageMetadata: ({ part }) => {
@@ -213,6 +214,7 @@ export class IngraveAgent extends AIChatAgent<Env, AgentState> {
           // AIChatAgent treats an `error` chunk as the end of the turn and cancels the
           // reader, so a fallback written afterwards would never be persisted or shown.
           if (isTerminalStreamError(chunk)) {
+            streamFailed = true;
             console.error(JSON.stringify({ event: "chat_stream_error", session: this.name, model: answered.label, error: "errorText" in chunk ? chunk.errorText : "stream error" }));
             continue;
           }
@@ -222,6 +224,9 @@ export class IngraveAgent extends AIChatAgent<Env, AgentState> {
         if (!options?.abortSignal?.aborted && tracker.needsFallback()) {
           console.warn(JSON.stringify({ event: "chat_empty_turn", session: this.name, model: answered.label }));
           for (const chunk of fallbackTextChunks()) writer.write(chunk);
+        } else if (!options?.abortSignal?.aborted && streamFailed) {
+          console.warn(JSON.stringify({ event: "chat_interrupted_turn", session: this.name, model: answered.label }));
+          for (const chunk of fallbackTextChunks(INTERRUPTED_TURN_NOTICE)) writer.write(chunk);
         }
         console.info(JSON.stringify({ event: "chat_model", session: this.name, model: answered.label }));
         if (finish) writer.write(finish as never);
@@ -232,7 +237,10 @@ export class IngraveAgent extends AIChatAgent<Env, AgentState> {
 
   /** Keep persisted assistant messages free of reasoning traces the visitor must not see. */
   protected sanitizeMessageForPersistence(message: UIMessage) {
-    return stripReasoningFromMessage(super.sanitizeMessageForPersistence(message));
+    const sanitized = super.sanitizeMessageForPersistence(message);
+    const meta = sanitized.metadata as MessageMeta | undefined;
+    if (sanitized.role !== "assistant" || meta?.from) return sanitized;
+    return stripReasoningFromMessage(sanitized);
   }
 
   /** 👍/👎 on an assistant reply: recorded on its AI Gateway logs and, when negative, flagged in

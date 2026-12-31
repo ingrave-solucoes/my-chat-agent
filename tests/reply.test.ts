@@ -44,4 +44,20 @@ describe("empty turn fallback", () => {
     expect(messageHasVisitorReply(prior)).toBe(true);
     expect(createTurnReplyTracker(prior).needsFallback()).toBe(false);
   });
+
+  it("does not apologize after a successful booking or calculator card", () => {
+    const booking = createTurnReplyTracker();
+    booking.observe({ type: "tool-input-available", toolCallId: "b1", toolName: "agendar_demonstracao", input: {} });
+    booking.observe({ type: "tool-output-available", toolCallId: "b1", output: { url: "https://example.com" } });
+    expect(booking.needsFallback()).toBe(false);
+  });
+
+  it("asks for a fallback when a denied confirmation leaves the continuation empty", () => {
+    const prior: UIMessage = {
+      id: "asst",
+      role: "assistant",
+      parts: [{ type: "tool-registrar_contato", toolCallId: "c1", state: "output-denied", input: { nome: "Ana", email: "ana@ex.com", interesse: "planos" }, approval: { id: "a1", approved: false } }],
+    };
+    expect(createTurnReplyTracker(prior).needsFallback()).toBe(true);
+  });
 });

@@ -6,6 +6,12 @@ describe("Qwen reasoning", () => {
   it("strips complete think blocks from a finished reply", () => {
     expect(stripThinkBlocks("<think>plano interno</think>Olá! Eu sou a Íris.")).toBe("Olá! Eu sou a Íris.");
     expect(stripThinkBlocks("<thinking>x</thinking>Oi")).toBe("Oi");
+    expect(stripThinkBlocks("<think>İ</think>Olá")).toBe("Olá");
+  });
+
+  it("keeps visitor-facing text after a think block that contains İ", () => {
+    const stripper = createThinkStripper();
+    expect(stripper.push("<think>İ</think>Olá") + stripper.flush()).toBe("Olá");
   });
 
   it("strips think tags split across stream deltas", () => {
