@@ -282,6 +282,7 @@ function ToolCard({ part, approve, onTrack }: { part: ToolPart; approve: Approve
 
   if (name === "buscar_conhecimento") {
     const results = (output?.resultados as { titulo: string; url: string }[] | undefined) ?? [];
+    if (state === "output-error") return <div className="ia-chip ia-chip-error">Não consegui consultar o site agora.</div>;
     if (state !== "output-available") return <div className="ia-chip ia-chip-busy"><MagnifyingGlassIcon size={13} /> Consultando o site da Ingrave…</div>;
     if (!results.length) return null;
     const unique = results.filter((item, index) => results.findIndex((other) => other.url === item.url) === index).slice(0, 3);
@@ -294,6 +295,7 @@ function ToolCard({ part, approve, onTrack }: { part: ToolPart; approve: Approve
   }
 
   if (name === "calcular_custo_whatsapp") {
+    if (state === "output-error") return <div className="ia-chip ia-chip-error">Não consegui calcular agora.</div>;
     if (state !== "output-available" || !output) return <div className="ia-chip ia-chip-busy"><WhatsappLogoIcon size={13} /> Calculando…</div>;
     return (
       <div className="ia-card">
@@ -307,6 +309,7 @@ function ToolCard({ part, approve, onTrack }: { part: ToolPart; approve: Approve
   }
 
   if (name === "agendar_demonstracao") {
+    if (state === "output-error") return <div className="ia-chip ia-chip-error">Não consegui abrir a agenda agora.</div>;
     if (state !== "output-available" || !output) return null;
     return (
       <div className="ia-card">
@@ -342,6 +345,9 @@ function ToolCard({ part, approve, onTrack }: { part: ToolPart; approve: Approve
       );
     }
     if (state === "output-denied" || state === "approval-responded") return null;
+    if (state === "output-error") {
+      return <div className="ia-chip ia-chip-error">{isContact ? "Não consegui confirmar o envio dos seus dados agora." : "Não consegui transferir agora."}</div>;
+    }
     if (state === "output-available" && output) {
       return <div className={`ia-chip ${output.ok ? "ia-chip-ok" : ""}`}><CheckCircleIcon size={13} weight="fill" /> {String(output.message ?? "")}</div>;
     }

@@ -38,6 +38,8 @@ export type MessageMeta = {
   author?: string;
   avatarUrl?: string;
   createdAt?: string;
+  /** Model that actually answered (`dgx-spark/…` or `workers-ai/…` after fallback). */
+  model?: string;
   /** AI Gateway log ids of the model calls behind an assistant reply (for 👍/👎). */
   gatewayLogs?: string[];
 };

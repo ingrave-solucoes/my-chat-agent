@@ -106,6 +106,16 @@ describe("model routing", () => {
   it("falls back when the DGX does not answer in time", async () => {
     expect(await call(withFallback(fake("dgx", "hang"), fake("workers-ai", "ok"), { timeoutMs: 50 }))).toBe("workers-ai");
   });
+  it("reports the model that actually answered", async () => {
+    const seen: string[] = [];
+    expect(await call(withFallback(fake("dgx", "ok"), fake("workers-ai", "ok"), { primaryLabel: "dgx-spark/qwen4-35b-a3b", fallbackLabel: "workers-ai/fallback", onAnswered: (label) => seen.push(label) }))).toBe("dgx");
+    expect(seen).toEqual(["dgx-spark/qwen4-35b-a3b"]);
+    seen.length = 0;
+    expect(await call(withFallback(fake("dgx", "fail"), fake("workers-ai", "ok"), { primaryLabel: "dgx-spark/qwen4-35b-a3b", fallbackLabel: "workers-ai/fallback", onAnswered: (label) => seen.push(label) }))).toBe(
+      "workers-ai"
+    );
+    expect(seen).toEqual(["workers-ai/fallback"]);
+  });
 });
 
 describe("voice", () => {

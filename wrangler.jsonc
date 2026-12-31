@@ -32,7 +32,7 @@
     "AI_GATEWAY_ACCOUNT_ID": "88903b729ba835b7dcc08993884c62c5",
     "AI_GATEWAY_ID": "default",
     "DGX_PROVIDER_SLUG": "dgx-spark",
-    "DGX_MODEL": "gemma4:12b",
+    "DGX_MODEL": "qwen4-35b-a3b",
     "DGX_TIMEOUT_MS": "30000",
     "FALLBACK_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     // Instância do AI Search com o site rastreado (vazio desliga e usa só a busca local).
