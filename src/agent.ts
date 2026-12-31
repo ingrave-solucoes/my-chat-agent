@@ -29,6 +29,7 @@ import { stripReasoningFromMessage } from "./reasoning";
 import { createTurnReplyTracker, fallbackTextChunks, INTERRUPTED_TURN_NOTICE, isTerminalStreamError } from "./reply";
 import { searchSite } from "./search";
 import { systemPrompt } from "./prompt";
+import { PRECOS_URL, isPriceQuestion, replyHasPrecosLink, turnInstructions } from "./turn";
 import { type AgentState, type ChatContext, initialAgentState, type MessageMeta } from "./shared";
 import { notifyTeams } from "./teams";
 import { type ContactInput, createTools, type HandoffInput } from "./tools";
@@ -143,6 +144,10 @@ export class IngraveAgent extends AIChatAgent<Env, AgentState> {
     }
 
     const context = await this.context();
+    const visitorMessage = [...this.messages].reverse().find((message) => message.role === "user");
+    const visitorText = visitorMessage ? textOf(visitorMessage) : "";
+    const turn = turnInstructions({ visitorText, leadShared: this.state.leadShared });
+    const priceQuestion = isPriceQuestion(visitorText);
     const answered: AnsweredModel = { label: "" };
     const { model } = chatModel(
       this.env,
@@ -166,6 +171,7 @@ export class IngraveAgent extends AIChatAgent<Env, AgentState> {
         open: this.hoursOpen,
         context,
         leadShared: this.state.leadShared,
+        turnNote: turn.text,
       }),
       messages: pruneMessages({
         messages: await convertToModelMessages(forModel(this.messages)),
@@ -175,6 +181,13 @@ export class IngraveAgent extends AIChatAgent<Env, AgentState> {
       tools,
       temperature: 0.3,
       maxOutputTokens: 900,
+      prepareStep: ({ stepNumber }) => {
+        if (stepNumber !== 0 || !turn.offer || options?.continuation) return undefined;
+        return {
+          toolChoice: { type: "tool", toolName: "registrar_contato" },
+          activeTools: ["registrar_contato"],
+        };
+      },
       // The handoff card already tells the visitor what happens next, so nothing the model writes after it is shown or mirrored.
       stopWhen: [stepCountIs(6), hasToolCall("transferir_para_humano")],
       experimental_transform: () => silenceAfterHandoff<typeof tools>(),
@@ -195,6 +208,7 @@ export class IngraveAgent extends AIChatAgent<Env, AgentState> {
       execute: async ({ writer }) => {
         let finish: { type: "finish"; finishReason?: string; messageMetadata?: unknown } | undefined;
         let streamFailed = false;
+        let replyText = "";
         for await (const chunk of result.toUIMessageStream({
           sendReasoning: false,
           messageMetadata: ({ part }) => {
@@ -218,8 +232,16 @@ export class IngraveAgent extends AIChatAgent<Env, AgentState> {
             console.error(JSON.stringify({ event: "chat_stream_error", session: this.name, model: answered.label, error: "errorText" in chunk ? chunk.errorText : "stream error" }));
             continue;
           }
+          if (chunk.type === "text-delta") replyText += chunk.delta;
           tracker.observe(chunk);
           writer.write(chunk);
+        }
+        if (!options?.abortSignal?.aborted && priceQuestion && replyText.trim() && !replyHasPrecosLink(replyText)) {
+          const linkLine = `\n\n${PRECOS_URL}`;
+          for (const chunk of fallbackTextChunks(linkLine)) {
+            tracker.observe(chunk);
+            writer.write(chunk);
+          }
         }
         if (!options?.abortSignal?.aborted && tracker.needsFallback()) {
           console.warn(JSON.stringify({ event: "chat_empty_turn", session: this.name, model: answered.label }));

@@ -12,6 +12,7 @@ export function systemPrompt({
   open,
   context,
   leadShared,
+  turnNote,
 }: {
   now: Date;
   timeZone: string;
@@ -19,6 +20,7 @@ export function systemPrompt({
   open: boolean;
   context?: ChatContext;
   leadShared?: boolean;
+  turnNote?: string;
 }) {
   const today = new Intl.DateTimeFormat("pt-BR", { timeZone, dateStyle: "full", timeStyle: "short" }).format(now);
   const page = context?.page ? `${context.title ? `"${context.title}" ` : ""}(https://ingrave.com.br${context.page})` : "não informada";
@@ -59,6 +61,7 @@ Links úteis:
 - Nunca invente preços, prazos, descontos, integrações, clientes ou recursos. Se não encontrar a informação, diga que não tem certeza e ofereça falar com a equipe.
 - Não prometa condições comerciais especiais. Descontos e contratos são com a equipe comercial.
 - Respostas curtas: no máximo 3 parágrafos curtos ou uma lista curta. Use markdown simples (negrito, listas, links). Nada de tabelas longas.
+- Se a pergunta for sobre preço ou planos, responda em uma lista curta com os valores oficiais e inclua sempre o link https://ingrave.com.br/precos.
 - Não peça dados sensíveis (CPF, cartão, senhas). Se a pessoa enviar, diga que não precisa e não repita os dados.
 - Fale apenas sobre a Ingrave, atendimento ao cliente e assuntos relacionados. Para outros temas, recuse com gentileza e volte ao assunto. Perguntas sobre a Cizzars: responda só com a frase da seção Empresa e Cizzars e indique https://cizzars.com.br.
 - Responda sempre em português do Brasil, a menos que o visitante escreva em outro idioma; nesse caso, responda nesse idioma.
@@ -69,5 +72,6 @@ Links úteis:
 # Contexto
 - Agora: ${today} (${timeZone}).
 - Equipe humana: ${hours}. Neste momento a equipe está ${open ? "disponível" : "fora do horário; uma transferência será respondida no próximo horário de atendimento"}.
-- Página onde o visitante abriu o chat: ${page}.`;
+- Página onde o visitante abriu o chat: ${page}.
+${turnNote ? `\n# Neste turno\n${turnNote}` : ""}`;
 }
