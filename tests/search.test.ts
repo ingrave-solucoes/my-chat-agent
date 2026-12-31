@@ -40,6 +40,14 @@ describe("AI Search results", () => {
     const result = await searchSite({ AI_SEARCH: ok, AI_SEARCH_INSTANCE: "ingrave-site" }, "preço");
     expect(result).toEqual({ fonte: "ai-search", resultados: [{ titulo: "Planos e preços", url: "https://ingrave.com.br/precos", trecho: "Business R$ 99" }] });
   });
+
+  it("keeps the Cizzars note even when AI Search returns other pages", async () => {
+    const ok = { get: () => ({ search: async () => ({ search_query: "q", chunks: [chunk("https://ingrave.com.br/precos", "Business R$ 99", 0.9)] }) }) } as unknown as AiSearchNamespace;
+    const result = await searchSite({ AI_SEARCH: ok, AI_SEARCH_INSTANCE: "ingrave-site" }, "A Ingrave é a mesma coisa que a Cizzars?");
+    expect(result.fonte).toBe("ai-search");
+    expect(result.resultados[0].trecho).toContain("Ingrave Soluções");
+    expect(result.resultados[0].trecho).toContain("https://cizzars.com.br");
+  });
 });
 
 import { DEFAULT_HINTS, hintsFor } from "../src/pages";

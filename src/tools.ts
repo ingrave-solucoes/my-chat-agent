@@ -85,7 +85,7 @@ export function createTools(actions: AgentActions) {
 
     registrar_contato: tool({
       description:
-        "Envia nome, e-mail e o interesse da pessoa para a equipe comercial da Ingrave entrar em contato. Só use quando a pessoa quiser ser contatada. Ela confirma na tela antes do envio.",
+        "Envia nome, e-mail e o interesse da pessoa para a equipe comercial da Ingrave entrar em contato. Use quando a pessoa quiser ser contatada ou quando informar espontaneamente nome e e-mail. Ela confirma na tela antes do envio.",
       inputSchema: contactSchema,
       needsApproval: true,
       execute: async (input) => actions.shareContact(input),
