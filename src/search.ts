@@ -2,7 +2,7 @@
    retrieval with reranking over the crawled ingrave.com.br) answers first; the local BM25 index
    built from the site repository answers when AI Search is not configured, fails, is slow or
    finds nothing relevant. */
-import { searchKnowledge } from "./knowledge";
+import { extraDocs, searchKnowledge } from "./knowledge";
 import site from "./knowledge/site.json";
 
 export type SiteResult = { titulo: string; url: string; trecho: string };
@@ -58,6 +58,22 @@ const local = (query: string, limit: number): SiteSearch => ({
   resultados: searchKnowledge(query, limit).map(({ title, url, text }) => ({ titulo: title, url, trecho: text })),
 });
 
+const extraIds = new Set(extraDocs.map((doc) => doc.id));
+
+/** Local notes that the crawled site does not carry (Cizzars, company identity, Captain wording). */
+function extraResults(query: string, limit: number): SiteResult[] {
+  return searchKnowledge(query, limit)
+    .filter((item) => extraIds.has(item.id.split("#")[0]))
+    .map(({ title, url, text }) => ({ titulo: title, url, trecho: text }));
+}
+
+function withExtras(query: string, resultados: SiteResult[], limit: number): SiteResult[] {
+  const extras = extraResults(query, limit);
+  if (!extras.length) return resultados;
+  const seen = new Set(extras.map((item) => item.url));
+  return [...extras, ...resultados.filter((item) => !seen.has(item.url))].slice(0, limit);
+}
+
 export async function searchSite(env: SearchEnv, query: string, limit = 4): Promise<SiteSearch> {
   if (!env.AI_SEARCH || !env.AI_SEARCH_INSTANCE) return local(query, limit);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -74,7 +90,7 @@ export async function searchSite(env: SearchEnv, query: string, limit = 4): Prom
     });
     const response = await Promise.race([search, timeout]);
     const resultados = fromChunks(response.chunks ?? [], limit);
-    if (resultados.length) return { fonte: "ai-search", resultados };
+    if (resultados.length) return { fonte: "ai-search", resultados: withExtras(query, resultados, limit) };
   } catch (error) {
     console.warn("AI Search unavailable, using the local index", error);
   } finally {

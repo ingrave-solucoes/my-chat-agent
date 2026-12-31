@@ -2,9 +2,11 @@
    keyword search over it. Documents are split into passages and ranked with BM25, after
    folding accents and dropping Portuguese stop words. */
 import site from "./site.json";
+import { extraDocs } from "./extras";
 
 export type Plan = { id: string; name: string; description: string; monthly: number; annual: number; highlights: string[] };
 export type Passage = { id: string; title: string; url: string; text: string };
+export { extraDocs };
 
 export const plans = site.plans as Plan[];
 export const captainAddon = site.captainAddon as { price: number; credits: number };
@@ -36,7 +38,7 @@ const tokens = (text: string) =>
 /** Splits documents into passages of about `size` characters, on line boundaries. */
 function toPassages(size = 900): Passage[] {
   const out: Passage[] = [];
-  for (const doc of site.docs as Passage[]) {
+  for (const doc of [...(site.docs as Passage[]), ...extraDocs]) {
     let chunk = "";
     let part = 0;
     for (const line of doc.text.split("\n")) {
@@ -66,6 +68,7 @@ const SYNONYMS: [RegExp, string][] = [
   [/\b(integra|integracao|integracoes|integrar|conectar)\b/, "integracoes api webhooks"],
   [/\b(robo|bot|automatico)\b/, "chatbot automacao"],
   [/\b(ia|inteligencia artificial|gpt)\b/, "captain ia"],
+  [/\b(cizzars|ingrave solucoes)\b/, "cizzars ingrave solucoes crm"],
   [/\b(atendentes|agentes|equipe|usuarios)\b/, "agentes"],
 ];
 
