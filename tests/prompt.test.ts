@@ -37,6 +37,10 @@ describe("system prompt", () => {
     expect(text).toContain("o cartão de confirmação aparece na tela");
   });
 
+  it("asks for a short price answer with the pricing link", () => {
+    expect(prompt()).toContain("Se a pergunta for sobre preço ou planos, responda em uma lista curta com os valores oficiais e inclua sempre o link https://ingrave.com.br/precos.");
+  });
+
   it("answers in pt-BR unless the visitor writes in another language, and never ends without text", () => {
     const text = prompt();
     expect(text).toContain("Responda sempre em português do Brasil, a menos que o visitante escreva em outro idioma; nesse caso, responda nesse idioma.");
