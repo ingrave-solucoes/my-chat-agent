@@ -150,7 +150,7 @@ avatar de testes, sem gastar créditos (sessões de ~1 minuto). O vídeo mostra 
 
    As chamadas saem para `https://gateway.ai.cloudflare.com/v1/{conta}/default/custom-dgx-spark/v1/chat/completions`.
 4. Se o DGX exigir chave, guarde-a no gateway (BYOK) ou no secret `DGX_API_KEY`.
-5. Em `wrangler.jsonc`, confira `AI_GATEWAY_ACCOUNT_ID` (já preenchido com a conta da Ingrave) e `DGX_MODEL`, que hoje é **`gemma4:12b`**: testado com tool calling no DGX. O modelo precisa suportar *tool calling*. Alternativas no DGX: `qwen3:32b`, `gpt-oss:120b`.
+5. Em `wrangler.jsonc`, confira `AI_GATEWAY_ACCOUNT_ID` (já preenchido com a conta da Ingrave) e `DGX_MODEL`, que hoje é **`qwen4-35b-a3b`**. O modelo precisa suportar *tool calling*. Alternativas no DGX: `qwen3.8-27b`, `qwen3-coder-next`.
 
 Configuração atual: gateway `default`, custom provider `dgx-spark` com base_url `https://llm.ingrave.com.br`.
 
@@ -241,6 +241,9 @@ src/
   server.ts        Worker: /agents/*, /chatwoot/webhook, /health, limites e origem
   agent.ts         IngraveAgent (Durable Object): turnos, espelhamento, transferência, webhook
   model.ts         DGX Spark via AI Gateway + reserva Workers AI
+  workers-ai-stream.ts  tira a cópia nativa duplicada dos eventos SSE do Workers AI
+  reasoning.ts     esconde raciocínio (`<think>`, reasoning) do visitante
+  reply.ts         mensagem de reserva quando o turno termina sem texto nem card
   prompt.ts        prompt do sistema
   tools.ts         ferramentas do agente
   chatwoot.ts      API de aplicação do Chatwoot e regras do webhook

@@ -110,6 +110,7 @@ a { color: var(--ia-action); }
 .ia-chip { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: var(--ia-surface); color: var(--ia-ink-3); font-size: 12.5px; }
 .ia-chip-busy { animation: ia-pulse 1.4s ease-in-out infinite; }
 .ia-chip-ok { background: var(--ia-ok-bg); color: var(--ia-ok); }
+.ia-chip-error { background: var(--ia-warn-bg); color: var(--ia-warn); }
 .ia-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; }
 .ia-sources span { color: var(--ia-ink-3); }
 .ia-sources a { padding: 3px 9px; border: 1px solid var(--ia-line); border-radius: 999px; color: var(--ia-ink-2); text-decoration: none; }

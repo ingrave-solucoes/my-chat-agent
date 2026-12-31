@@ -24,7 +24,9 @@ import {
 } from "ai";
 import { ChatwootClient, chatwootEnabled, isTeamReply, type WebhookEvent } from "./chatwoot";
 import { afterBusinessMinutes, describeHours, isOpen } from "./hours";
-import { chatModel } from "./model";
+import { chatModel, type AnsweredModel } from "./model";
+import { stripReasoningFromMessage } from "./reasoning";
+import { createTurnReplyTracker, fallbackTextChunks, isTerminalStreamError } from "./reply";
 import { searchSite } from "./search";
 import { systemPrompt } from "./prompt";
 import { type AgentState, type ChatContext, initialAgentState, type MessageMeta } from "./shared";
@@ -141,7 +143,12 @@ export class IngraveAgent extends AIChatAgent<Env, AgentState> {
     }
 
     const context = await this.context();
-    const { model, label } = chatModel(this.env, (error) => console.warn(`DGX Spark unavailable, using ${this.env.FALLBACK_MODEL}`, error));
+    const answered: AnsweredModel = { label: "" };
+    const { model } = chatModel(
+      this.env,
+      (error) => console.warn(`DGX Spark unavailable, using ${this.env.FALLBACK_MODEL}`, error),
+      answered
+    );
     const tools = createTools({
       search: (query) => searchSite(this.env, query),
       bookingUrl: this.env.BOOKINGS_URL,
@@ -177,16 +184,55 @@ export class IngraveAgent extends AIChatAgent<Env, AgentState> {
       onStepFinish: (step) => {
         const id = step.response?.headers?.["cf-aig-log-id"];
         if (id) gatewayLogs.push(id);
+        console.info(JSON.stringify({ event: "chat_model_step", session: this.name, model: answered.label, gatewayLog: id ?? null }));
       },
     });
 
-    return result.toUIMessageStreamResponse({
-      messageMetadata: ({ part }) => {
-        if (part.type === "start") return { createdAt: new Date().toISOString(), model: label };
-        if (part.type === "finish" && gatewayLogs.length) return { gatewayLogs: gatewayLogs.slice(-6) };
-        return undefined;
+    const prior = options?.continuation && last?.role === "assistant" ? last : undefined;
+    const tracker = createTurnReplyTracker(prior);
+    const stream = createUIMessageStream({
+      originalMessages: this.messages,
+      execute: async ({ writer }) => {
+        let finish: { type: "finish"; finishReason?: string; messageMetadata?: unknown } | undefined;
+        for await (const chunk of result.toUIMessageStream({
+          sendReasoning: false,
+          messageMetadata: ({ part }) => {
+            if (part.type === "start") return { createdAt: new Date().toISOString(), model: answered.label };
+            if (part.type === "finish") {
+              const meta: MessageMeta = { model: answered.label };
+              if (gatewayLogs.length) meta.gatewayLogs = gatewayLogs.slice(-6);
+              return meta;
+            }
+            return undefined;
+          },
+        })) {
+          if (chunk.type === "finish") {
+            finish = chunk;
+            continue;
+          }
+          // AIChatAgent treats an `error` chunk as the end of the turn and cancels the
+          // reader, so a fallback written afterwards would never be persisted or shown.
+          if (isTerminalStreamError(chunk)) {
+            console.error(JSON.stringify({ event: "chat_stream_error", session: this.name, model: answered.label, error: "errorText" in chunk ? chunk.errorText : "stream error" }));
+            continue;
+          }
+          tracker.observe(chunk);
+          writer.write(chunk);
+        }
+        if (!options?.abortSignal?.aborted && tracker.needsFallback()) {
+          console.warn(JSON.stringify({ event: "chat_empty_turn", session: this.name, model: answered.label }));
+          for (const chunk of fallbackTextChunks()) writer.write(chunk);
+        }
+        console.info(JSON.stringify({ event: "chat_model", session: this.name, model: answered.label }));
+        if (finish) writer.write(finish as never);
       },
     });
+    return createUIMessageStreamResponse({ stream });
+  }
+
+  /** Keep persisted assistant messages free of reasoning traces the visitor must not see. */
+  protected sanitizeMessageForPersistence(message: UIMessage) {
+    return stripReasoningFromMessage(super.sanitizeMessageForPersistence(message));
   }
 
   /** 👍/👎 on an assistant reply: recorded on its AI Gateway logs and, when negative, flagged in
